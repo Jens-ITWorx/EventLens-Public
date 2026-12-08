@@ -1,46 +1,35 @@
-# EventLens-Public
+# EventLens
 
-EventLens is a local/self-hosted Windows Event Log incident reconstruction tool. It turns a real `.evtx` export into normalized evidence, deterministic incident windows and a readable timeline that helps answer: **what happened, in what order, and which records are probably related?**
+**Reconstruct incidents from Windows event logs in a local browser workspace.**
 
-![EventLens demo overview](docs/assets/eventlens-demo-overview.png)
+Open an exported Windows Event Log (`.evtx`), review related events in a
+timeline, and inspect the evidence behind each incident window. EventLens processes the log in memory and exports reports
+from the browser.
 
-## What it solves
+[Try the demo](#try-the-demo) · [Run locally](#run-locally) · [Docker](#docker) · [Privacy](docs/PRIVACY.md)
 
-Windows event logs are detailed but difficult to scan during an incident. EventLens provides a bounded workflow:
+![EventLens Analysis workspace with the bundled demo incident windows](docs/assets/eventlens-demo-overview.png)
 
-```text
-EVTX upload -> size/resource gate -> normalize -> deterministic correlation -> timeline/evidence inspector -> redacted export
-```
+_Analysis brings together the source, evidence and incident windows. Both
+screenshots use the bundled synthetic demo in a local checkout._
 
-It preserves source evidence, makes every grouping explainable, and keeps the analysis local.
+## Try the demo
 
-## Product boundary
+1. **Load demo** from Analysis to start with synthetic event records.
+2. **Choose an incident** to see its timeline. Check the rule that grouped the events and inspect their original evidence.
+3. **Narrow the search** in Timeline or Hunting by time, level, host, provider or event ID.
+4. **Open Reports** to review redaction and export the investigation as JSON or Markdown.
 
-EventLens is deliberately not a SIEM, a full Windows Event Viewer replacement, a cloud platform or an AI product. It has no database, authentication, telemetry, background worker, cloud account or LLM requirement. It focuses on one compact job: reconstructing a bounded incident story from Windows event records.
+![EventLens Reports workspace with redaction controls and export preview](docs/assets/eventlens-redaction-export.png)
 
-## v1.1.0 capabilities
+_The Reports workspace lets you review the redaction preview before exporting._
 
-- Parses real EVTX in memory with the Rust-backed `evtx` engine.
-- Enforces a 50 MiB file cap plus a receive-level request cap, 100,000-event cap, cooperative 8-second parse budget and bounded normalized output.
-- Reports `complete`, `partial` or `failed` parser status with stable issue codes, retained/skipped metrics and export metadata.
-- Normalizes System, EventData and UserData into a stable evidence contract; unreliable timestamps remain explicit and are never converted to epoch evidence.
-- Correlates provider/channel-scoped startup, shutdown, service failure and installation, DNS, failed sign-in, password-spray, lockout, account-change, log-clearing and crash patterns using stable rule IDs, incident IDs and evidence event IDs.
-- Keeps unmatched warning/error evidence visible and compresses repeated signatures without deleting source events.
-- Summarizes sustained activity in campaigns that link adjacent incident windows for the same rule and key.
-- Shows the uploaded file’s SHA-256 and size in Reports and exports.
-- Supports drag/drop, search, category/level/provider filters, informational-noise suppression, incident focus and ±1/5/15/60-minute evidence windows.
-- Shows the rule, reason, time window and exact evidence IDs behind each incident.
-- Exports semantically equivalent JSON and Markdown in the browser. Redaction runs in a Web Worker, uses consistent pseudonyms, and previews replacement counts and unmasked field names before export.
-- Uses `no-store` responses, security headers, bounded parse concurrency, sanitized source names and no intentional upload persistence.
-- Virtualizes large timelines so a 100,000-event analysis does not create 100,000 DOM rows.
-- Includes a deterministic demo fixture plus a pinned-hash public real-EVTX qualification fixture in CI and Playwright.
-- Provides five functional workspaces over the same in-memory analysis: Analysis overview, Timeline investigation, Hunting facets, Reports/export and local-only Settings.
-- Preserves workspace navigation and browser hash history without persisting event data; each workspace has an explicit empty state when no analysis is loaded.
-- Uses a responsive, keyboard-accessible shell with shared event filters, a virtualized timeline and an evidence inspector that remains available from Hunting results.
-- Ships one local, canonical evidence-lens mark across the top bar, browser favicon, touch/app icons and web manifest; it makes no network request and carries no tracking.
-- Keeps investigation orientation visible across Analysis, Timeline, Hunting and Reports with a compact source/completeness/evidence context strip and export-readiness summary.
-- Gives the existing browser-local preferences a dedicated, keyboard-accessible Settings workspace: native radio-backed option cards, a semantic export-redaction switch, explicit autosave feedback, a privacy boundary and a one-click preference reset.
-- Keeps source identity in one shared context strip, promotes parser completeness/skipped-record metrics in Analysis and reserves first-use guidance for the deterministic demo.
+## What is included
+
+- In-memory EVTX parsing with a 50 MiB upload cap, a 100,000-event cap and explicit complete, partial or failed outcomes.
+- Deterministic incident grouping, repeated-event compression and stable evidence identifiers.
+- A virtualized timeline, evidence filters, incident focus and parser-completeness details.
+- Browser-based report export with redaction preview, source-file size and SHA-256.
 
 ## Privacy and security
 
@@ -54,18 +43,6 @@ Event logs can contain usernames, hostnames, IP addresses, e-mail addresses, exe
 - previews best-effort redaction of hosts, identities (including domain accounts, SIDs and machine accounts), e-mails, IPv4/IPv6, Windows/UNC paths and source filenames before export.
 
 Redaction is a privacy aid, not a formal DLP engine. Review an export before sharing it. See [SECURITY.md](SECURITY.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
-
-## Portfolio walkthrough
-
-1. Open the deployed instance or start EventLens locally.
-2. Select **Load demo** for a deterministic walkthrough that includes a sign-in campaign and account and service changes.
-3. Review the source/completeness summary in **Analysis** and select an incident.
-4. Investigate the linked evidence in **Timeline** with search, facets, focus and time windows.
-5. Use **Hunting** for combined event-ID, provider, category, level, host and incident-membership searches.
-6. Review the redaction preview and download JSON or Markdown from **Reports**.
-7. Adjust UTC/local timestamps, density and default local preferences in **Settings**.
-
-![Redaction and export preview](docs/assets/eventlens-redaction-export.png)
 
 ## Run locally
 
@@ -134,8 +111,6 @@ The private canonical repository maintains its own validation and deployment wor
 
 Compose binds port 1252 to loopback by default. Configure network isolation and an authenticated HTTPS reverse proxy before exposing it to other users. Set `EVENTLENS_REVISION` at build time when reproducible deployment identity is needed.
 
-The screenshots show the deterministic bundled demo, not a real incident or an uploaded customer log.
-
 ## Limitations
 
 - Correlation describes temporal/semantic relationships supported by evidence; it does not prove causality.
@@ -150,4 +125,4 @@ No project-wide license file is included in this repository. Publishing the sour
 
 ## Public source distribution
 
-The private canonical repository remains the development source. Reviewed snapshots are published to `EventLens-Public` from the canonical default branch. The public export contains application source, dependency locks, generic deployment examples and selected demo visuals; private Git history, infrastructure workflows and operational records are excluded. `PUBLIC_SOURCE_MANIFEST.json` identifies the exact source revision and file hashes.
+Development takes place on Gitea. The dedicated publication branch supplies the [public GitHub repository](https://github.com/Jens-ITWorx/EventLens). The curated snapshot contains application source, dependency locks and public examples.
