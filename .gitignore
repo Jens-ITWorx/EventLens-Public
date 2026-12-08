@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+node_modules/
+dist/
+coverage/
+frontend/test-results/
+frontend/playwright-report/
+.env
+*.log
+.DS_Store
