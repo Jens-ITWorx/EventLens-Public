@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Incident, ParseStats } from "../types";
-import { formatRange } from "../app/format";
+import { formatRange, sourceLabel } from "../app/format";
 import type { TimestampDisplay } from "../app/model";
 import { Icon } from "./icons";
 
@@ -10,7 +10,7 @@ export function WorkspaceHeader({
   description,
   action,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   action?: ReactNode;
@@ -18,7 +18,7 @@ export function WorkspaceHeader({
   return (
     <header className="workspace-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1>{title}</h1>
         <p className="workspace-description">{description}</p>
       </div>
@@ -31,7 +31,7 @@ export function EmptyState({
   onOpen,
   onDemo,
   title = "No event log loaded",
-  description = "Open a local EVTX file or load the deterministic demo to begin an evidence-based investigation.",
+  description = "Drop a Windows event log here, or explore a sample investigation with the bundled demo.",
 }: {
   onOpen: () => void;
   onDemo: () => void;
@@ -40,23 +40,12 @@ export function EmptyState({
 }) {
   return (
     <section className="empty-state" aria-live="polite">
-      <div className="empty-state-mark">
-        <Icon name="file" />
-      </div>
-      <div>
+      <div className="empty-intro">
+        <div className="empty-state-mark">
+          <Icon name="upload" />
+        </div>
         <h2>{title}</h2>
         <p>{description}</p>
-        <ol className="workflow-steps" aria-label="EventLens investigation workflow">
-          <li>EVTX</li>
-          <li>Normalize</li>
-          <li>Correlate</li>
-          <li>Inspect evidence</li>
-          <li>Review/export</li>
-        </ol>
-        <p className="empty-privacy">
-          Analysis stays local, uploads are not intentionally persisted, parsing is bounded, and exports have a
-          redaction preview.
-        </p>
         <div className="empty-actions">
           <button type="button" className="primary-button" onClick={onOpen}>
             <Icon name="upload" />
@@ -67,6 +56,35 @@ export function EmptyState({
             Load demo
           </button>
         </div>
+        <p className="empty-privacy">
+          <Icon name="privacy" /> Local processing · .evtx up to 50 MiB
+        </p>
+      </div>
+      <div className="workflow-preview">
+        <h3>Investigation workflow</h3>
+        <ol className="workflow-steps">
+          <li>
+            <Icon name="file" />
+            <div>
+              <strong>Read the log</strong>
+              <span>Normalize Windows event records.</span>
+            </div>
+          </li>
+          <li>
+            <Icon name="timeline" />
+            <div>
+              <strong>Reconstruct the timeline</strong>
+              <span>See which records support each incident.</span>
+            </div>
+          </li>
+          <li>
+            <Icon name="reports" />
+            <div>
+              <strong>Prepare a report</strong>
+              <span>Preview redaction and export the findings.</span>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>
   );
@@ -118,15 +136,26 @@ export function ParserIssueNotice({ parse }: { parse?: ParseStats | null }) {
   );
 }
 
-export function ErrorBanner({ message, onDemo }: { message: string; onDemo: () => void }) {
+export function ErrorBanner({
+  message,
+  source,
+  onDismiss,
+  onDemo,
+}: {
+  message: string;
+  source?: string;
+  onDismiss: () => void;
+  onDemo: () => void;
+}) {
   return (
     <section className="error-banner" role="alert">
       <div>
-        <strong>Analysis could not be completed</strong>
+        <strong>Action could not be completed</strong>
         <span>{message}</span>
+        {source && <span>Current investigation and exports still use {sourceLabel(source)}.</span>}
       </div>
-      <button type="button" className="text-button" onClick={onDemo}>
-        Load demo instead
+      <button type="button" className="text-button" onClick={source ? onDismiss : onDemo}>
+        {source ? "Dismiss" : "Load demo instead"}
       </button>
     </section>
   );

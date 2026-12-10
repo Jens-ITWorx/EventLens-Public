@@ -1,6 +1,6 @@
 [project]
 name = "eventlens-api"
-version = "1.1.0"
+version = "1.2.1"
 description = "Local EVTX incident reconstruction API for EventLens"
 requires-python = ">=3.12"
 dependencies = [

@@ -37,8 +37,8 @@ test("demo investigation workflow crosses Analysis, Timeline and Reports", async
   await expect(page.getByText("Redaction preview", { exact: true })).toBeVisible();
   const jsonDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON", exact: true }).click();
-  expect((await jsonDownload).suggestedFilename()).toMatch(/eventlens\.json$/);
+  expect((await jsonDownload).suggestedFilename()).toBe("redacted-eventlens.json");
   const markdownDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export Markdown", exact: true }).click();
-  expect((await markdownDownload).suggestedFilename()).toMatch(/eventlens\.md$/);
+  expect((await markdownDownload).suggestedFilename()).toBe("redacted-eventlens.md");
 });

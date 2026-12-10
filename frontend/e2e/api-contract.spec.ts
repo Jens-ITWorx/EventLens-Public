@@ -2,6 +2,24 @@ import { expect, test } from "@playwright/test";
 
 const validUpload = { name: "sample.evtx", mimeType: "application/octet-stream", buffer: Buffer.from("synthetic") };
 
+test("oversized drops are rejected before uploading", async ({ page }) => {
+  let uploads = 0;
+  await page.route("**/api/analyze", (route) => {
+    uploads += 1;
+    return route.fulfill({ status: 413, json: {} });
+  });
+  await page.goto("/#analysis");
+  await page.getByRole("heading", { name: "No event log loaded", exact: true }).waitFor();
+  await page.evaluate(() => {
+    const block = new Blob([new Uint8Array(1024 * 1024)]);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([...Array<Blob>(50).fill(block), "x"], "oversized.evtx"));
+    document.querySelector("main")!.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
+  });
+  await expect(page.getByRole("alert")).toContainText("50 MiB limit");
+  expect(uploads).toBe(0);
+});
+
 test("malformed successful analysis keeps the previous investigation", async ({ page }) => {
   await page.goto("/#analysis");
   await page.getByRole("button", { name: "Load demo", exact: true }).first().click();

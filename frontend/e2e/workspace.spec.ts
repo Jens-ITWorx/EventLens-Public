@@ -25,6 +25,7 @@ test("all workspaces are actionable and preserve the loaded analysis", async ({ 
 test("context and global actions keep an ordered, workspace-appropriate layout", async ({ page }) => {
   await page.goto("/#analysis");
   await page.getByRole("button", { name: "Load demo", exact: true }).first().click();
+  await expect(page.getByRole("region", { name: "Current investigation context" })).toBeVisible();
   const geometry = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
     const topbar = rect(".event-topbar");

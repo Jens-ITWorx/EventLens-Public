@@ -226,6 +226,9 @@ describe("response contract", () => {
     expect(evidenceEvents(base, base.incidents[0]).map((item) => item.id)).toEqual(["1"]);
     const markdown = analysisToMarkdown(base, false);
     expect(markdown).toContain("## Campaigns");
+    expect(markdown).toContain("Campaign ID: ` c1 `");
+    expect(markdown).toContain("Linked incident IDs: ` i1, i2 `");
+    expect(markdown).toContain("Incident ID: ` i2 `");
     expect(markdown).toContain("a".repeat(64));
     expect(markdown).toContain("further issue(s)");
   });

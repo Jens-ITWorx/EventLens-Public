@@ -37,7 +37,11 @@ export function formatDateTime(timestamp: string | null, display: TimestampDispl
 
 export function formatRange(start: string | null, end: string | null, display: TimestampDisplay): string {
   if (!start) return "Unknown time";
-  return `${formatDate(start, display)} · ${formatClock(start, display)} – ${end ? formatClock(end, display) : "unknown"}`;
+  const startDate = formatDate(start, display);
+  const endDate = formatDate(end, display);
+  const endLabel =
+    end && endDate !== startDate ? `${endDate} · ${formatClock(end, display)}` : formatClock(end, display);
+  return `${startDate} · ${formatClock(start, display)} – ${end ? endLabel : "unknown"}`;
 }
 
 export function levelLabel(level: string): string {

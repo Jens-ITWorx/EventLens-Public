@@ -52,7 +52,7 @@ export function TimelineView({
     return (
       <>
         <WorkspaceHeader
-          eyebrow="Workspace 02 · Investigation"
+          eyebrow="Investigation"
           title="Timeline"
           description="Search and inspect normalized evidence in chronological context."
         />
@@ -62,7 +62,7 @@ export function TimelineView({
   return (
     <>
       <WorkspaceHeader
-        eyebrow="Workspace 02 · Investigation"
+        eyebrow="Investigation"
         title="Timeline"
         description="The primary forensic workspace for event sequence, incident evidence and normalized details."
       />

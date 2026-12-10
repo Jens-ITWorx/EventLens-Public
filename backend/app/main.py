@@ -339,8 +339,6 @@ async def analyze(request: Request):
             if not isinstance(upload, StarletteUploadFile):
                 raise HTTPException(422, "Upload one .evtx file in the 'file' form field")
             source = _safe_source_name(upload.filename)
-            if not source.lower().endswith(".evtx"):
-                raise HTTPException(400, "Upload an .evtx file")
             data = await _read_bounded(upload)
             async with _parse_slot():
                 try:
@@ -369,9 +367,11 @@ def _safe_source_name(filename: str | None) -> str:
     """Return a short display/export name without path or control characters."""
     candidate = re.split(r"[\\/]", filename or "")[-1]
     candidate = "".join(char for char in candidate if char.isprintable()).strip()
-    candidate = re.sub(r"[^A-Za-z0-9._ -]", "_", candidate)
-    candidate = candidate[:128]
-    return candidate or "upload.evtx"
+    candidate = re.sub(r"[^A-Za-z0-9._ -]", "_", candidate) or "upload.evtx"
+    stem, separator, extension = candidate.rpartition(".")
+    if not separator or extension.lower() != "evtx":
+        raise HTTPException(400, "Upload an .evtx file")
+    return stem[:128 - len(".evtx")] + separator + extension
 
 
 frontend_dir = os.environ.get("EVENTLENS_FRONTEND_DIR")

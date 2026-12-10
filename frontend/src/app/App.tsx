@@ -1,9 +1,18 @@
-import { type ChangeEvent, type DragEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type DragEvent,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { markdownFromPrepared, prepareExport, type PreparedExport } from "../export";
 import { redactInBackground } from "../redactClient";
 import type { RedactionSummary } from "../redact";
 import { analysisIndex } from "./indexes";
-import { filterEvents, uniqueProviders, type EventFilters } from "../filter";
+import { filterEvents, needsAttention, uniqueProviders, type EventFilters } from "../filter";
 import type { Analysis, EventItem, Incident } from "../types";
 import { downloadText, exportStem } from "./format";
 import {
@@ -53,6 +62,9 @@ export function App() {
     () => workspaceFromHash() ?? readSettings().defaultWorkspace,
   );
   const [data, setData] = useState<Analysis | null>(null);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeWorkspace]);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [activeIncidentId, setActiveIncidentId] = useState("");
   const [focusIncident, setFocusIncident] = useState(false);
@@ -66,7 +78,11 @@ export function App() {
   const [settingsNotice, setSettingsNotice] = useState("");
   const [settingsPersistenceFailed, setSettingsPersistenceFailed] = useState(false);
   const [settingsStorageConfirmed, setSettingsStorageConfirmed] = useState(false);
-  const [redactionPreview, setRedactionPreview] = useState<{ data: Analysis; summary: RedactionSummary } | null>(null);
+  const [redactionPreview, setRedactionPreview] = useState<{
+    data: Analysis;
+    summary: RedactionSummary;
+    sample?: EventItem;
+  } | null>(null);
   const [redactionFailed, setRedactionFailed] = useState(false);
   const [exporting, setExporting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -163,7 +179,7 @@ export function App() {
     setRedactionFailed(false);
     redactInBackground(data).then(
       (result) => {
-        if (!cancelled) setRedactionPreview({ data, summary: result.summary });
+        if (!cancelled) setRedactionPreview({ data, summary: result.summary, sample: result.analysis.events[0] });
       },
       () => {
         if (!cancelled) setRedactionFailed(true);
@@ -226,6 +242,9 @@ export function App() {
 
   function resetView(next: Analysis) {
     setData(next);
+    setRedactExports(settings.defaultRedaction);
+    setRedactionPreview(null);
+    setRedactionFailed(false);
     setSelectedEventId(next.events[0]?.id ?? null);
     setActiveIncidentId(next.incidents[0]?.id ?? "");
     setFocusIncident(false);
@@ -268,6 +287,11 @@ export function App() {
     if (!file.name.toLowerCase().endsWith(".evtx")) {
       setLoading(false);
       setError("Choose a Windows .evtx file.");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      setLoading(false);
+      setError("EVTX file exceeds the 50 MiB limit.");
       return;
     }
     const controller = new AbortController();
@@ -328,18 +352,31 @@ export function App() {
     setActiveIncidentId(id);
     setSelectedEventId(incident.evidence_event_ids[0] ?? null);
     setInspectorTab("details");
-    if (filters.windowMinutes > 0 && incident.start)
-      setFilters((current) => ({ ...current, windowAnchor: incident.start }));
     if (openTimeline) {
+      setFilters(EMPTY_FILTERS(filters.attentionOnly));
       setFocusIncident(true);
       navigate("timeline");
+    } else if (filters.windowMinutes > 0 && incident.start) {
+      setFilters((current) => ({ ...current, windowAnchor: incident.start }));
     }
+  }
+
+  function openHuntingResult() {
+    if (!selected) return;
+    if (!visibleEvents.includes(selected)) {
+      setFocusIncident(false);
+      setFilters(EMPTY_FILTERS(filters.attentionOnly && needsAttention(selected)));
+    }
+    setActiveIncidentId(index?.incidentByEvent.get(selected.id)?.id ?? "");
+    navigate("timeline");
   }
 
   function selectEvent(event: EventItem) {
     setSelectedEventId(event.id);
+    if (activeIncident?.evidence_event_ids.includes(event.id)) return;
     const incident = index?.incidentByEvent.get(event.id);
-    if (incident) setActiveIncidentId(incident.id);
+    setActiveIncidentId(incident?.id ?? "");
+    if (!incident) setFocusIncident(false);
   }
 
   function moveSelection(delta: number, events: EventItem[]) {
@@ -350,6 +387,22 @@ export function App() {
     selectEvent(events[next]);
   }
 
+  function inspectRow(event: EventItem) {
+    if (activeWorkspace === "hunting" && !huntingResults.includes(event)) resetHunting();
+    if (activeWorkspace === "timeline" && !visibleEvents.includes(event)) {
+      setFilters(EMPTY_FILTERS(filters.attentionOnly && needsAttention(event)));
+      if (!evidenceIds?.has(event.id)) setFocusIncident(false);
+    }
+    selectEvent(event);
+    if (window.matchMedia("(max-width: 980px)").matches) {
+      requestAnimationFrame(() => {
+        const heading = document.getElementById("selected-evidence-heading");
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: "start" });
+      });
+    }
+  }
+
   async function preparedExport(source: Analysis): Promise<PreparedExport> {
     if (!redactExports) return prepareExport(source, false);
     const result = await redactInBackground(source);
@@ -357,23 +410,15 @@ export function App() {
   }
 
   async function runExport(kind: "json" | "markdown") {
-    if (!data || exporting) return;
+    if (!data || exporting || (redactExports && !currentRedaction)) return;
     const source = data;
     setExporting(true);
     try {
       const prepared = await preparedExport(source);
+      const stem = redactExports ? "redacted" : exportStem(source.source);
       if (kind === "json")
-        downloadText(
-          `${exportStem(source.source)}-eventlens.json`,
-          JSON.stringify(prepared.analysis, null, 2),
-          "application/json",
-        );
-      else
-        downloadText(
-          `${exportStem(source.source)}-eventlens.md`,
-          markdownFromPrepared(prepared, redactExports),
-          "text/markdown",
-        );
+        downloadText(`${stem}-eventlens.json`, JSON.stringify(prepared.analysis, null, 2), "application/json");
+      else downloadText(`${stem}-eventlens.md`, markdownFromPrepared(prepared, redactExports), "text/markdown");
     } catch {
       setError("The export could not be prepared. No file was written; retry the export.");
     } finally {
@@ -382,10 +427,21 @@ export function App() {
   }
 
   useEffect(() => {
+    if (activeWorkspace !== "hunting" && activeWorkspace !== "timeline") return;
+    if (activeWorkspace === "hunting" ? deferredHunting !== hunting : deferredFilters !== filters) return;
     const scopedEvents = activeWorkspace === "hunting" ? huntingResults : visibleEvents;
     if (!selectedEventId || !scopedEvents.some((event) => event.id === selectedEventId))
       setSelectedEventId(scopedEvents[0]?.id ?? null);
-  }, [activeWorkspace, huntingResults, visibleEvents, selectedEventId]);
+  }, [
+    activeWorkspace,
+    huntingResults,
+    visibleEvents,
+    selectedEventId,
+    deferredFilters,
+    filters,
+    deferredHunting,
+    hunting,
+  ]);
 
   return (
     <main
@@ -407,13 +463,15 @@ export function App() {
           visibleCount={contextVisible}
           workspace={activeWorkspace}
         />
-        <GlobalActions
-          loading={loading}
-          dragging={dragging}
-          onOpen={() => fileInput.current?.click()}
-          onDemo={() => void loadDemo()}
-          workspace={activeWorkspace}
-        />
+        {data || activeWorkspace === "settings" || loading || dragging ? (
+          <GlobalActions
+            loading={loading}
+            dragging={dragging}
+            onOpen={() => fileInput.current?.click()}
+            onDemo={() => void loadDemo()}
+            workspace={activeWorkspace}
+          />
+        ) : null}
         <input
           className="hidden-input"
           aria-label="Choose EVTX file"
@@ -428,12 +486,19 @@ export function App() {
             Analyzing event log… The application shell remains available.
           </div>
         ) : null}
-        {error ? <ErrorBanner message={error} onDemo={() => void loadDemo()} /> : null}
+        {error ? (
+          <ErrorBanner
+            message={error}
+            source={data?.source}
+            onDismiss={() => setError("")}
+            onDemo={() => void loadDemo()}
+          />
+        ) : null}
         {data?.parse?.status === "partial" ? <PartialAnalysisWarning parse={data.parse} /> : null}
         {data?.parse && data.parse.status !== "partial" && data.parse.issues.length ? (
           <ParserIssueNotice parse={data.parse} />
         ) : null}
-        <div className="workspace-content">
+        <div className="workspace-content" inert={loading && !data && activeWorkspace !== "settings"}>
           {activeWorkspace === "analysis" ? (
             <AnalysisView
               data={data}
@@ -462,7 +527,7 @@ export function App() {
               onResetFilters={resetFilters}
               onFocusChange={setFocusIncident}
               onSelectIncident={selectIncident}
-              onSelectEvent={selectEvent}
+              onSelectEvent={inspectRow}
               onMove={(delta) => moveSelection(delta, visibleEvents)}
               onTab={setInspectorTab}
               onOpenFile={() => fileInput.current?.click()}
@@ -483,10 +548,10 @@ export function App() {
               incidentEventIds={incidentEventIds}
               onChange={(patch) => setHunting((current) => windowPatch(current, patch))}
               onReset={resetHunting}
-              onSelectEvent={selectEvent}
+              onSelectEvent={inspectRow}
               onMove={(delta) => moveSelection(delta, huntingResults)}
               onTab={setInspectorTab}
-              onOpenTimeline={() => navigate("timeline")}
+              onOpenTimeline={openHuntingResult}
               onOpenFile={() => fileInput.current?.click()}
               onDemo={() => void loadDemo()}
             />
@@ -496,6 +561,7 @@ export function App() {
               data={data}
               redactExports={redactExports}
               redactionPreview={currentRedaction}
+              sample={redactionPreview?.data === data ? redactionPreview?.sample : undefined}
               redactionPending={redactExports && !currentRedaction && !redactionFailed}
               redactionFailed={redactionFailed}
               exporting={exporting}

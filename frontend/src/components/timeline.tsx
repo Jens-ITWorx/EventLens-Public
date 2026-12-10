@@ -339,6 +339,35 @@ export type InspectorProps = {
   onOpenTimeline?: () => void;
 };
 
+const inspectorTabs: InspectorTab[] = ["details", "raw", "related", "insights"];
+
+function selectCopyText(field: HTMLTextAreaElement | null) {
+  field?.focus();
+  field?.select();
+}
+
+async function copyEvidence(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  // The clipboard API requires HTTPS; standalone LAN installs also support HTTP.
+  const previousFocus = document.activeElement;
+  const field = document.createElement("textarea");
+  field.value = value;
+  field.readOnly = true;
+  field.className = "sr-only";
+  document.body.appendChild(field);
+  try {
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+  } finally {
+    field.remove();
+    if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+  }
+}
+
 export function EvidenceInspector({
   data,
   event,
@@ -351,15 +380,32 @@ export function EvidenceInspector({
   onMove,
   onOpenTimeline,
 }: InspectorProps) {
+  const [copyNotice, setCopyNotice] = useState<{ event: EventItem; message: string; manualValue?: string } | null>(
+    null,
+  );
   const selectedIndex = event ? visibleEvents.findIndex((item) => item.id === event.id) : -1;
   const index = analysisIndex(data);
-  const relatedIncident = event ? (index.incidentByEvent.get(event.id) ?? activeIncident) : activeIncident;
+  const relatedIncident =
+    event && activeIncident?.evidence_event_ids.includes(event.id)
+      ? activeIncident
+      : event
+        ? (index.incidentByEvent.get(event.id) ?? null)
+        : null;
   const relatedEvents = evidenceEvents(data, relatedIncident);
   const relatedCampaign = relatedIncident?.campaign_id
     ? (index.campaignById.get(relatedIncident.campaign_id) ?? null)
     : null;
-  const copy = async (value: string) => {
-    if (navigator.clipboard) await navigator.clipboard.writeText(value);
+  const copy = async (sourceEvent: EventItem, kind: "id" | "json") => {
+    try {
+      await copyEvidence(kind === "id" ? sourceEvent.id : JSON.stringify(sourceEvent, null, 2));
+      setCopyNotice({ event: sourceEvent, message: kind === "id" ? "Evidence ID copied." : "Normalized JSON copied." });
+    } catch {
+      setCopyNotice({
+        event: sourceEvent,
+        message: "Clipboard access is unavailable. Copy the selected text manually.",
+        manualValue: kind === "id" ? sourceEvent.id : JSON.stringify(sourceEvent, null, 2),
+      });
+    }
   };
   return (
     <aside className="inspector-panel">
@@ -394,7 +440,9 @@ export function EvidenceInspector({
         <>
           <div className="inspector-title">
             <div>
-              <h3>{event.summary}</h3>
+              <h3 id="selected-evidence-heading" tabIndex={-1}>
+                {event.summary}
+              </h3>
               <p>
                 Event ID {event.event_id ?? "—"} · {event.provider}
               </p>
@@ -409,164 +457,181 @@ export function EvidenceInspector({
             </div>
           ) : null}
           <div className="inspector-tabs" role="tablist" aria-label="Evidence views">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "details"}
-              className={tab === "details" ? "active" : ""}
-              onClick={() => onTab("details")}
-            >
-              Details
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "raw"}
-              className={tab === "raw" ? "active" : ""}
-              onClick={() => onTab("raw")}
-            >
-              Normalized JSON
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "related"}
-              className={tab === "related" ? "active" : ""}
-              onClick={() => onTab("related")}
-            >
-              Related ({relatedEvents.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "insights"}
-              className={tab === "insights" ? "active" : ""}
-              onClick={() => onTab("insights")}
-            >
-              Insights
-            </button>
+            {inspectorTabs.map((item, position) => (
+              <button
+                key={item}
+                id={`evidence-tab-${item}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === item}
+                aria-controls="evidence-tab-panel"
+                tabIndex={tab === item ? 0 : -1}
+                className={tab === item ? "active" : ""}
+                onClick={() => onTab(item)}
+                onKeyDown={(keyEvent) => {
+                  const last = inspectorTabs.length - 1;
+                  const positions: Record<string, number> = {
+                    Home: 0,
+                    End: last,
+                    ArrowRight: (position + 1) % inspectorTabs.length,
+                    ArrowLeft: (position + last) % inspectorTabs.length,
+                  };
+                  const next = positions[keyEvent.key];
+                  if (next === undefined) return;
+                  keyEvent.preventDefault();
+                  const nextTab = inspectorTabs[next];
+                  onTab(nextTab);
+                  document.getElementById(`evidence-tab-${nextTab}`)?.focus();
+                }}
+              >
+                {
+                  {
+                    details: "Details",
+                    raw: "Normalized JSON",
+                    related: `Related (${relatedEvents.length})`,
+                    insights: "Insights",
+                  }[item]
+                }
+              </button>
+            ))}
           </div>
-          {tab === "details" ? (
-            <div className="inspector-content">
-              <div className="copy-row">
-                <button type="button" className="quiet-button" onClick={() => void copy(event.id)}>
-                  Copy event ID
-                </button>
-                <button
-                  type="button"
-                  className="quiet-button"
-                  onClick={() => void copy(JSON.stringify(event, null, 2))}
-                >
-                  Copy JSON
-                </button>
-              </div>
-              <dl className="fact-grid">
-                <div>
-                  <dt>Timestamp</dt>
-                  <dd>{formatDateTime(event.timestamp, timestampDisplay)}</dd>
+          <div id="evidence-tab-panel" role="tabpanel" aria-labelledby={`evidence-tab-${tab}`} tabIndex={0}>
+            {tab === "details" ? (
+              <div className="inspector-content">
+                <div className="copy-row">
+                  <button type="button" className="quiet-button" onClick={() => void copy(event, "id")}>
+                    Copy evidence ID
+                  </button>
+                  <button type="button" className="quiet-button" onClick={() => void copy(event, "json")}>
+                    Copy JSON
+                  </button>
                 </div>
-                <div>
-                  <dt>Timestamp source</dt>
-                  <dd>
-                    {event.timestamp_source ?? (event.timestamp ? "event" : "missing")} ·{" "}
-                    {event.timestamp_valid === false ? "unreliable" : "valid"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Provider</dt>
-                  <dd>{event.provider}</dd>
-                </div>
-                <div>
-                  <dt>Event ID</dt>
-                  <dd>{event.event_id ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>Level</dt>
-                  <dd>
-                    <span className={`level-dot ${event.level}`} />
-                    {event.level}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Category</dt>
-                  <dd>{event.category}</dd>
-                </div>
-                <div>
-                  <dt>Channel</dt>
-                  <dd>{event.channel || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Computer</dt>
-                  <dd>{event.computer || "—"}</dd>
-                </div>
-              </dl>
-              <section className="normalized-fields">
-                <header>
-                  <b>Normalized fields</b>
-                  <span>{Object.keys(event.fields ?? {}).length}</span>
-                </header>
-                {Object.keys(event.fields ?? {}).length ? (
-                  <div>
-                    {Object.entries(event.fields ?? {}).map(([key, value]) => (
-                      <p key={key}>
-                        <code>{key.replace(/^EventData\./, "").replace(/^UserData\./, "")}</code>
-                        <span>{value}</span>
-                      </p>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted-copy">No additional normalized fields.</p>
-                )}
-              </section>
-            </div>
-          ) : null}
-          {tab === "raw" ? <pre className="inspector-raw">{JSON.stringify(event, null, 2)}</pre> : null}
-          {tab === "related" ? (
-            <div className="inspector-content related-events">
-              {relatedIncident ? (
-                <>
-                  <p className="muted-copy">
-                    {relatedIncident.title} · {relatedIncident.rule_id}
-                  </p>
-                  {relatedCampaign ? (
-                    <p className="campaign-note">
-                      <Icon name="clock" /> Part of a recurring campaign: {relatedCampaign.incident_ids.length} adjacent
-                      windows, {relatedCampaign.event_count.toLocaleString()} events.
+                {copyNotice?.event === event && (
+                  <>
+                    <p className="muted-copy" role="status">
+                      {copyNotice.message}
                     </p>
-                  ) : null}
-                  {relatedEvents.map((related) => (
-                    <button
-                      type="button"
-                      className={related.id === event.id ? "related-event active" : "related-event"}
-                      key={related.id}
-                      onClick={() => onSelectEvent(related)}
-                    >
-                      <span>{formatClock(related.timestamp, timestampDisplay)}</span>
-                      <strong>{related.event_id ?? "—"}</strong>
-                      <span>{related.summary}</span>
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <p className="muted-copy">Select an incident to inspect related evidence.</p>
-              )}
-            </div>
-          ) : null}
-          {tab === "insights" ? (
-            <div className="inspector-content insight-copy">
-              <p>
-                <strong>Evidence relationship</strong>
-              </p>
-              <p>
-                {relatedIncident
-                  ? (relatedIncident.reasons[0] ?? "This event is linked by a deterministic rule.")
-                  : "This event is not currently linked to a selected incident."}
-              </p>
-              <p>
-                EventLens describes evidence-supported temporal or semantic relationships. It does not claim causality.
-              </p>
-            </div>
-          ) : null}
+                    {copyNotice.manualValue !== undefined && (
+                      <textarea
+                        aria-label="Text to copy"
+                        value={copyNotice.manualValue}
+                        readOnly
+                        rows={copyNotice.manualValue.includes("\n") ? 4 : 1}
+                        key={copyNotice.manualValue}
+                        ref={selectCopyText}
+                      />
+                    )}
+                  </>
+                )}
+                <dl className="fact-grid">
+                  <div>
+                    <dt>Timestamp</dt>
+                    <dd>{formatDateTime(event.timestamp, timestampDisplay)}</dd>
+                  </div>
+                  <div>
+                    <dt>Timestamp source</dt>
+                    <dd>
+                      {event.timestamp_source ?? (event.timestamp ? "event" : "missing")} ·{" "}
+                      {event.timestamp_valid === false ? "unreliable" : "valid"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Provider</dt>
+                    <dd>{event.provider}</dd>
+                  </div>
+                  <div>
+                    <dt>Event ID</dt>
+                    <dd>{event.event_id ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Level</dt>
+                    <dd>
+                      <span className={`level-dot ${event.level}`} />
+                      {event.level}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Category</dt>
+                    <dd>{event.category}</dd>
+                  </div>
+                  <div>
+                    <dt>Channel</dt>
+                    <dd>{event.channel || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Computer</dt>
+                    <dd>{event.computer || "—"}</dd>
+                  </div>
+                </dl>
+                <section className="normalized-fields">
+                  <header>
+                    <b>Normalized fields</b>
+                    <span>{Object.keys(event.fields ?? {}).length}</span>
+                  </header>
+                  {Object.keys(event.fields ?? {}).length ? (
+                    <div>
+                      {Object.entries(event.fields ?? {}).map(([key, value]) => (
+                        <p key={key}>
+                          <code>{key.replace(/^EventData\./, "").replace(/^UserData\./, "")}</code>
+                          <span>{value}</span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="muted-copy">No additional normalized fields.</p>
+                  )}
+                </section>
+              </div>
+            ) : null}
+            {tab === "raw" ? <pre className="inspector-raw">{JSON.stringify(event, null, 2)}</pre> : null}
+            {tab === "related" ? (
+              <div className="inspector-content related-events">
+                {relatedIncident ? (
+                  <>
+                    <p className="muted-copy">
+                      {relatedIncident.title} · {relatedIncident.rule_id}
+                    </p>
+                    {relatedCampaign ? (
+                      <p className="campaign-note">
+                        <Icon name="clock" /> Part of a recurring campaign: {relatedCampaign.incident_ids.length}{" "}
+                        adjacent windows, {relatedCampaign.event_count.toLocaleString()} events.
+                      </p>
+                    ) : null}
+                    {relatedEvents.map((related) => (
+                      <button
+                        type="button"
+                        className={related.id === event.id ? "related-event active" : "related-event"}
+                        key={related.id}
+                        onClick={() => onSelectEvent(related)}
+                      >
+                        <span>{formatClock(related.timestamp, timestampDisplay)}</span>
+                        <strong>{related.event_id ?? "—"}</strong>
+                        <span>{related.summary}</span>
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <p className="muted-copy">Select an incident to inspect related evidence.</p>
+                )}
+              </div>
+            ) : null}
+            {tab === "insights" ? (
+              <div className="inspector-content insight-copy">
+                <p>
+                  <strong>Evidence relationship</strong>
+                </p>
+                <p>
+                  {relatedIncident
+                    ? (relatedIncident.reasons[0] ?? "This event is linked by a deterministic rule.")
+                    : "This event is not currently linked to a selected incident."}
+                </p>
+                <p>
+                  EventLens describes evidence-supported temporal or semantic relationships. It does not claim
+                  causality.
+                </p>
+              </div>
+            ) : null}
+          </div>
         </>
       ) : (
         <div className="inspector-placeholder">

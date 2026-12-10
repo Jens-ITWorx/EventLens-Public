@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-test("capture deterministic v1.1.0 portfolio views", async ({ page }) => {
+test("capture deterministic portfolio views", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/#analysis");
   await page.getByRole("button", { name: "Load demo", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Incident windows", exact: true })).toBeVisible();
-  await page.screenshot({ path: "../docs/assets/eventlens-demo-overview.png", fullPage: true });
+  await page.screenshot({ path: "../docs/assets/eventlens-demo-overview.png" });
 
   await page.getByText("Service failure recorded", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Event timeline", exact: true })).toBeVisible();
@@ -21,6 +22,7 @@ test("capture deterministic v1.1.0 portfolio views", async ({ page }) => {
 
   await page.getByRole("button", { name: "Reports", exact: false }).click();
   await expect(page.getByRole("heading", { name: "Export report", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export JSON", exact: true })).toBeEnabled();
   await page.screenshot({ path: "../docs/assets/eventlens-redaction-export.png", fullPage: true });
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();

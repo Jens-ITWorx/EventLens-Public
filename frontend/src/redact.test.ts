@@ -27,10 +27,10 @@ const source: Analysis = {
       event_id: 4625,
       level: "warning",
       category: "authentication",
-      summary: "C:\\Users\\jens\\tool.exe contacted admin@example.com at 192.168.1.15",
+      summary: "C:\\Users\\alice\\tool.exe contacted admin@example.com at 192.168.1.15",
       computer: "DEMO-PC",
       fields: {
-        "EventData.TargetUserName": "jens",
+        "EventData.TargetUserName": "alice",
         "EventData.IpAddress": "10.0.0.5",
         "EventData.ProcessName": "C:\\Windows\\System32\\cmd.exe",
       },
@@ -61,10 +61,10 @@ describe("redaction", () => {
           rule_id: "windows.auth.failed-logon",
           start: "2026-09-09T10:00:00Z",
           end: "2026-09-09T10:00:01Z",
-          title: "Failed sign-in for jens",
+          title: "Failed sign-in for alice",
           category: "authentication",
           severity: "warning",
-          reasons: ["jens used C:\\Program Files\\SecretTool\\agent.exe from 2001:db8::42"],
+          reasons: ["alice used C:\\Program Files\\SecretTool\\agent.exe from 2001:db8::42"],
           evidence_event_ids: ["1"],
           original_count: 1,
           compressed_count: 1,
@@ -79,11 +79,11 @@ describe("redaction", () => {
           level: "warning",
           category: "authentication",
           summary:
-            "Failed sign-in for DOMAIN\\jens at C:\\Program Files\\SecretTool\\agent.exe from 2001:db8::42, fe80::1 and ::ffff:192.0.2.1; SID S-1-5-21-123-456-789-1001; machine BUILD01$; UNC \\\\server\\Share With Space\\agent.exe",
+            "Failed sign-in for DOMAIN\\alice at C:\\Program Files\\SecretTool\\agent.exe from 2001:db8::42, fe80::1 and ::ffff:192.0.2.1; SID S-1-5-21-123-456-789-1001; machine BUILD01$; UNC \\\\server\\Share With Space\\agent.exe",
           computer: "DEMO-PC",
           fields: {
-            "EventData.TargetUserName": "jens",
-            "EventData.SubjectUserName": "DOMAIN\\jens",
+            "EventData.TargetUserName": "alice",
+            "EventData.SubjectUserName": "DOMAIN\\alice",
             "EventData.ProcessName": "C:\\Program Files\\SecretTool\\agent.exe",
             "EventData.UncPath": "\\\\server\\Share With Space\\agent.exe",
             "EventData.MachineAccount": "DOMAIN\\BUILD01$",
@@ -94,7 +94,7 @@ describe("redaction", () => {
     };
     const result = redactAnalysis(sensitive);
     const serialized = JSON.stringify(result.analysis);
-    expect(serialized).not.toContain("jens");
+    expect(serialized).not.toContain("alice");
     expect(serialized).not.toContain("Program Files\\SecretTool");
     expect(serialized).not.toContain("Share With Space");
     expect(serialized).not.toContain("2001:db8::42");

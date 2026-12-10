@@ -1,0 +1,126 @@
+.activity-panel {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 26px);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.activity-panel header,
+.activity-legend,
+.activity-legend span,
+.activity-axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.activity-panel header,
+.activity-axis {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.activity-panel h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.activity-legend,
+.activity-axis,
+.activity-scale,
+.activity-detail,
+.activity-panel p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.activity-legend {
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+.activity-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.activity-other {
+  background: #76ded0;
+}
+.activity-attention {
+  background: #f5bc70;
+}
+.activity-plot {
+  display: flex;
+  margin-top: 19px;
+  gap: 9px;
+  height: 84px;
+}
+.activity-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: end;
+  min-width: 1ch;
+}
+.activity-bars {
+  flex: 1;
+  display: flex;
+  gap: clamp(2px, 0.5vw, 9px);
+  align-items: end;
+  border-block: 1px solid var(--line);
+  background: repeating-linear-gradient(to top, transparent 0 calc(50% - 1px), var(--line-soft) calc(50% - 1px) 50%);
+}
+.activity-slot {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.activity-slot > div {
+  width: 100%;
+}
+.activity-axis {
+  margin: 7px 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.activity-detail {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.activity-detail summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--text);
+}
+.activity-detail summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.activity-detail table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.activity-detail caption {
+  text-align: left;
+  padding-block: 12px 6px;
+}
+.activity-detail th,
+.activity-detail td {
+  padding: 6px 4px;
+  text-align: end;
+  border-bottom: 1px solid var(--line-soft);
+}
+.activity-detail th:first-child {
+  text-align: start;
+}
+.activity-detail tbody th {
+  font-weight: 400;
+}
+@media (max-width: 600px) {
+  .activity-panel header {
+    align-items: start;
+    flex-direction: column;
+  }
+  .activity-axis {
+    font-size: 10px;
+  }
+}

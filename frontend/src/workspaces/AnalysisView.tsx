@@ -4,6 +4,7 @@ import { formatRange, statusLabel } from "../app/format";
 import { analysisIndex } from "../app/indexes";
 import type { TimestampDisplay } from "../app/model";
 import { Icon } from "../components/icons";
+import { EventActivity } from "../components/EventActivity";
 import { EmptyState, IncidentCard, MetricCard, WorkspaceHeader } from "../components/states";
 
 const PAGE_SIZE = 60;
@@ -64,18 +65,13 @@ export function AnalysisView({
   if (!data)
     return (
       <>
-        <WorkspaceHeader
-          eyebrow="Workspace 01"
-          title="Analysis"
-          description="A compact overview of the current event-log reconstruction."
-        />
+        <WorkspaceHeader title="Analysis" description="A compact overview of the current event-log reconstruction." />
         <EmptyState onOpen={onOpenFile} onDemo={onDemo} />
       </>
     );
   const statusDetail = data.parse
     ? `${data.parse.skipped_records} skipped · ${data.parse.issue_count} parser issue${data.parse.issue_count === 1 ? "" : "s"}`
     : "Deterministic demo fixture";
-  const sourceMode = data.parse ? "EVTX file" : "Demo fixture";
   const campaigns = data.campaigns ?? [];
   const index = analysisIndex(data);
   // Incidents inside a campaign are summarized by the campaign card; the rest are ranked by severity, then time.
@@ -91,7 +87,7 @@ export function AnalysisView({
   return (
     <>
       <WorkspaceHeader
-        eyebrow="Workspace 01 · Overview"
+        eyebrow="Overview"
         title="Analysis"
         description="Understand completeness and incident windows before opening the evidence timeline."
       />
@@ -114,9 +110,9 @@ export function AnalysisView({
             value={campaigns.length.toLocaleString()}
             label="recurring campaigns"
           />
-          <MetricCard icon={<Icon name="clock" />} value={sourceMode} label="source mode" />
         </div>
       </section>
+      <EventActivity events={data.events} display={timestampDisplay} />
       {campaigns.length ? (
         <section className="analysis-section">
           <div className="section-heading">

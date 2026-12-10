@@ -117,6 +117,20 @@ def test_analysis_does_not_persist_upload_in_working_directory(monkeypatch, tmp_
     assert before == after == []
 
 
+def test_long_upload_name_retains_its_extension(monkeypatch):
+    monkeypatch.setattr(main, "parse_evtx_bytes", _fake_parse)
+    filename = "a" * 200 + ".EVTX"
+    response = request("POST", "/api/analyze", files={"file": (filename, b"synthetic")})
+    assert response.status_code == 200
+    assert response.json()["source"] == "a" * 123 + ".EVTX"
+
+
+def test_upload_checks_extension_before_shortening_name():
+    filename = "a" * 123 + ".evtx.txt"
+    response = request("POST", "/api/analyze", files={"file": (filename, b"synthetic")})
+    assert response.status_code == 400
+
+
 def test_api_sanitizes_filename_in_analysis_source(monkeypatch):
     monkeypatch.setattr(main, "parse_evtx_bytes", _fake_parse)
     response = request(

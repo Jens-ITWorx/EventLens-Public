@@ -58,7 +58,7 @@ export function SettingsView({
   return (
     <>
       <WorkspaceHeader
-        eyebrow="Workspace 05 · Local preferences"
+        eyebrow="Local preferences"
         title="Settings"
         description="Browser-local display defaults for this device. Investigation evidence is never stored here."
         action={headerAction}

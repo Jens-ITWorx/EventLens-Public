@@ -99,10 +99,12 @@ export function markdownFromPrepared(prepared: PreparedExport, redact: boolean):
     for (const campaign of campaigns) {
       lines.push(
         `### ${markdownText(campaign.title)}`,
+        `- Campaign ID: ${markdownCode(campaign.id)}`,
         `- Rule: ${markdownCode(campaign.rule_id)}`,
         `- Severity: ${markdownText(campaign.severity)}`,
         `- Window: ${markdownCode(`${campaign.start} → ${campaign.end}`)}`,
         `- Incidents: ${campaign.incident_ids.length} · evidence events: ${campaign.event_count}`,
+        `- Linked incident IDs: ${markdownCode(campaign.incident_ids.join(", "))}`,
         ...campaign.reasons.map((reason) => `- Reason: ${markdownCode(reason)}`),
         "",
       );
@@ -112,9 +114,11 @@ export function markdownFromPrepared(prepared: PreparedExport, redact: boolean):
   for (const incident of analysis.incidents) {
     lines.push(
       `### ${markdownText(incident.title)}`,
+      `- Incident ID: ${markdownCode(incident.id)}`,
       `- Rule: ${markdownCode(incident.rule_id)}`,
       `- Severity: ${markdownText(incident.severity)}`,
       `- Window: ${markdownCode(incidentWindow(incident))}`,
+      `- Original events: ${incident.original_count} · compressed count: ${incident.compressed_count}`,
       `- Evidence: ${markdownCode(incident.evidence_event_ids.join(", "))}`,
       ...(incident.campaign_id ? [`- Campaign: ${markdownCode(incident.campaign_id)}`] : []),
       ...incident.reasons.map((reason) => `- Reason: ${markdownCode(reason)}`),
@@ -127,6 +131,7 @@ export function markdownFromPrepared(prepared: PreparedExport, redact: boolean):
       `### ${markdownCode(displayTime(event.timestamp))} — ${markdownText(event.summary)}`,
       `- Record: ${markdownCode(event.id)}`,
       `- Provider: ${markdownCode(event.provider)}`,
+      `- Channel: ${markdownCode(event.channel || "—")}`,
       `- Event ID: ${event.event_id ?? "—"}`,
       `- Level: ${markdownText(event.level)}`,
       ...(event.outcome ? [`- Audit outcome: ${markdownText(event.outcome)}`] : []),

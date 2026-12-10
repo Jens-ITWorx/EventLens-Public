@@ -71,3 +71,51 @@ test("partial result is unmistakable and invalid extension is rejected", async (
     .setInputFiles({ name: "not-an-evtx.txt", mimeType: "text/plain", buffer: Buffer.from("nope") });
   await expect(page.getByRole("alert").filter({ hasText: "Choose a Windows .evtx file." })).toBeVisible();
 });
+
+test("an unlinked Hunting result opens intact through conflicting Timeline filters", async ({ page }) => {
+  const summary = "Unlinked informational record";
+  const analysis = {
+    ...partialAnalysis,
+    events: [...partialAnalysis.events, { ...partialAnalysis.events[0], id: "2", level: "information", summary }],
+    parse: { ...partialAnalysis.parse, parsed_events: 2 },
+  };
+  await page.route("**/api/analyze", (route) => route.fulfill({ json: analysis }));
+  await page.goto("/#timeline");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "partial.evtx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("synthetic"),
+  });
+  await page.getByRole("textbox", { name: "Search normalized evidence" }).fill("Synthetic crash");
+  await page.getByLabel("Focus incident").press("Space");
+  await page.getByRole("button", { name: "Hunting", exact: true }).click();
+  await page.getByRole("textbox", { name: "Search hunting evidence" }).fill(summary);
+  await expect(page.getByRole("heading", { name: summary })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Related (0)", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Open in Timeline/ }).click();
+  await expect(page).toHaveURL(/#timeline$/);
+  await expect(page.getByRole("heading", { name: summary })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Related (0)", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Hide informational noise")).not.toBeChecked();
+});
+
+test("redacted exports wait for their preview and raw export retains the source filename", async ({ page }) => {
+  await page.addInitScript(() => {
+    // Keep the real preview pending deterministically.
+    Worker.prototype.postMessage = () => {};
+  });
+  await page.route("**/api/analyze", (route) => route.fulfill({ json: partialAnalysis }));
+  await page.goto("/#reports");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "partial.evtx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("synthetic"),
+  });
+  await expect(page.getByText("Preparing redaction preview in the background…")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export JSON" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export Markdown" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Redact export" }).press("Space");
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  expect((await downloaded).suggestedFilename()).toBe("partial-eventlens.json");
+});

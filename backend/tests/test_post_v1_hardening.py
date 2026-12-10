@@ -131,7 +131,7 @@ def test_known_failed_logons_use_thresholded_titles():
         start + timedelta(seconds=index),
         provider="Microsoft-Windows-Security-Auditing",
         number=4625,
-        fields={"EventData.TargetUserName": "jens"},
+        fields={"EventData.TargetUserName": "alice"},
     )
     assert correlate([make(0)])[0].title == "Failed sign-in recorded"
     assert correlate([make(0), make(1)])[0].title == "Repeated failed sign-ins"

@@ -54,7 +54,7 @@ export function HuntingView({
     return (
       <>
         <WorkspaceHeader
-          eyebrow="Workspace 03 · Exploration"
+          eyebrow="Exploration"
           title="Hunting"
           description="Search the loaded normalized event set with compact investigative facets."
         />
@@ -76,7 +76,7 @@ export function HuntingView({
   return (
     <>
       <WorkspaceHeader
-        eyebrow="Workspace 03 · Exploration"
+        eyebrow="Exploration"
         title="Hunting"
         description="Combine event, provider, host and severity facets to find evidence without changing the source analysis."
       />

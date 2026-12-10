@@ -1,5 +1,5 @@
 import type { RedactionSummary } from "../redact";
-import type { Analysis } from "../types";
+import type { Analysis, EventItem } from "../types";
 import { formatBytes, sourceLabel, statusLabel } from "../app/format";
 import type { TimestampDisplay } from "../app/model";
 import { Icon } from "../components/icons";
@@ -9,6 +9,7 @@ export function ReportsView({
   data,
   redactExports,
   redactionPreview,
+  sample,
   redactionPending,
   redactionFailed,
   exporting,
@@ -22,6 +23,7 @@ export function ReportsView({
   data: Analysis | null;
   redactExports: boolean;
   redactionPreview: RedactionSummary | null;
+  sample?: EventItem;
   redactionPending: boolean;
   redactionFailed: boolean;
   exporting: boolean;
@@ -36,7 +38,7 @@ export function ReportsView({
     return (
       <>
         <WorkspaceHeader
-          eyebrow="Workspace 04 · Output"
+          eyebrow="Output"
           title="Reports"
           description="Review completeness and privacy choices before exporting an investigation."
         />
@@ -44,8 +46,12 @@ export function ReportsView({
       </>
     );
   const parse = data.parse;
-  const readiness =
-    parse?.status === "partial"
+  const previewUnavailable = redactExports && (redactionFailed || redactionPending);
+  const readiness = previewUnavailable
+    ? redactionFailed
+      ? "Redaction preview unavailable"
+      : "Preparing redaction preview"
+    : parse?.status === "partial"
       ? "Review completeness before sharing"
       : redactExports
         ? "Ready for review/export"
@@ -53,22 +59,24 @@ export function ReportsView({
   return (
     <>
       <WorkspaceHeader
-        eyebrow="Workspace 04 · Output"
+        eyebrow="Output"
         title="Reports"
         description="Review the exact analysis metadata, parser issues and redaction behavior before sharing."
       />
       <section
-        className={`export-readiness ${parse?.status === "partial" ? "partial" : redactExports ? "ready" : "caution"}`}
+        className={`export-readiness ${parse?.status === "partial" ? "partial" : redactExports && !previewUnavailable ? "ready" : "caution"}`}
       >
         <Icon name={parse?.status === "partial" || !redactExports ? "warning" : "export"} />
         <div>
           <strong>{readiness}</strong>
           <span>
-            {parse?.status === "partial"
-              ? "The parser retained a partial result; incident reconstruction may be incomplete."
-              : redactExports
-                ? "Redaction substitutions are enabled. Review the generated output before sharing."
-                : "Raw normalized evidence will be exported unless redaction is enabled."}
+            {previewUnavailable
+              ? "Downloads become available after the preview completes."
+              : parse?.status === "partial"
+                ? "The parser retained a partial result; incident reconstruction may be incomplete."
+                : redactExports
+                  ? "Redaction substitutions are enabled. Review the generated output before sharing."
+                  : "Raw normalized evidence will be exported unless redaction is enabled."}
           </span>
         </div>
       </section>
@@ -114,7 +122,7 @@ export function ReportsView({
             ) : (
               <div>
                 <dt>Source integrity</dt>
-                <dd>Demo fixture — no uploaded bytes</dd>
+                <dd>{parse ? "Source digest unavailable" : "Demo fixture — no uploaded bytes"}</dd>
               </div>
             )}
             <div>
@@ -196,10 +204,7 @@ export function ReportsView({
           {redactExports && redactionFailed ? (
             <div className="raw-export-warning" role="alert">
               <Icon name="warning" />
-              <span>
-                The redaction preview could not be computed. Exports stay blocked from raw fallback; retry or disable
-                redaction deliberately.
-              </span>
+              <span>Redaction failed. Reopen Reports to retry with redaction enabled.</span>
             </div>
           ) : redactExports && redactionPending ? (
             <div className="redaction-pending" role="status">
@@ -227,15 +232,33 @@ export function ReportsView({
                   </span>
                 ))}
               </div>
-              <p className="muted-copy">
-                Values become consistent pseudonyms such as <code>[REDACTED_HOST_1]</code>, so relationships stay
-                readable without exposing the original.
-              </p>
+              {sample && (
+                <details className="untouched-fields">
+                  <summary>Preview first exported event</summary>
+                  <dl className="report-facts">
+                    <div>
+                      <dt>Record</dt>
+                      <dd>{sample.id}</dd>
+                    </div>
+                    <div>
+                      <dt>Computer</dt>
+                      <dd>{sample.computer || "Unknown"}</dd>
+                    </div>
+                    <div>
+                      <dt>Summary</dt>
+                      <dd>{sample.summary}</dd>
+                    </div>
+                  </dl>
+                </details>
+              )}
               {redactionPreview?.untouchedFieldKeys.length ? (
                 <details className="untouched-fields">
                   <summary>
-                    {redactionPreview.untouchedFieldKeys.length} field name(s) exported without masking — review these
+                    {redactionPreview.untouchedFieldCount} field name(s) contain values exported without masking
                   </summary>
+                  {redactionPreview.untouchedFieldCount > redactionPreview.untouchedFieldKeys.length && (
+                    <p>Showing the first {redactionPreview.untouchedFieldKeys.length} field names.</p>
+                  )}
                   <ul>
                     {redactionPreview.untouchedFieldKeys.map((key) => (
                       <li key={key}>
@@ -269,7 +292,7 @@ export function ReportsView({
               type="button"
               className="primary-button"
               onClick={onExportMarkdown}
-              disabled={exporting || (redactExports && redactionFailed)}
+              disabled={exporting || previewUnavailable}
             >
               <Icon name="export" />
               {exporting ? "Preparing…" : "Export Markdown"}
@@ -278,7 +301,7 @@ export function ReportsView({
               type="button"
               className="secondary-button"
               onClick={onExportJson}
-              disabled={exporting || (redactExports && redactionFailed)}
+              disabled={exporting || previewUnavailable}
             >
               <Icon name="export" />
               Export JSON

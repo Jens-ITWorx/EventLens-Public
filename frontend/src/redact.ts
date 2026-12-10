@@ -11,6 +11,7 @@ export type RedactionSummary = {
   total: number;
   /** Field keys whose non-empty values were exported unchanged in at least one event. */
   untouchedFieldKeys: string[];
+  untouchedFieldCount: number;
   /** Number of distinct pseudonyms per category, e.g. 3 hosts → [REDACTED_HOST_1..3]. */
   distinct: Record<RedactionCategory, number>;
 };
@@ -247,6 +248,7 @@ export function redactAnalysis(source: Analysis): RedactionResult {
     sources: source.source ? 1 : 0,
     total: source.source ? 1 : 0,
     untouchedFieldKeys: [],
+    untouchedFieldCount: 0,
     distinct: names.distinct,
   };
   const context: Context = { names, summary, known: collectKnownValues(source) };
@@ -259,6 +261,7 @@ export function redactAnalysis(source: Analysis): RedactionResult {
   }));
   const campaigns = source.campaigns?.map((campaign) => redactCampaign(campaign, context));
   summary.untouchedFieldKeys = [...untouched].sort((a, b) => a.localeCompare(b)).slice(0, MAX_UNTOUCHED_KEYS);
+  summary.untouchedFieldCount = untouched.size;
   summary.distinct = { ...names.distinct };
   return {
     analysis: { ...source, source: "[REDACTED_SOURCE].evtx", events, incidents, ...(campaigns ? { campaigns } : {}) },

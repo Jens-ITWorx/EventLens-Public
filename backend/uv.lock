@@ -245,7 +245,7 @@ wheels = [
 
 [[package]]
 name = "eventlens-api"
-version = "1.1.0"
+version = "1.2.1"
 source = { virtual = "." }
 dependencies = [
     { name = "evtx" },

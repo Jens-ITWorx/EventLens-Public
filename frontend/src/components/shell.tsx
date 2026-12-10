@@ -58,7 +58,9 @@ export function AppTopbar({
           <EventLensMark />
         </span>
         <div>
-          <strong>EventLens</strong>
+          <strong>
+            Event<span>Lens</span>
+          </strong>
           <small>Windows incident reconstruction</small>
         </div>
       </div>
@@ -107,7 +109,7 @@ export function InvestigationContext({
         <Icon name="file" />
         <span>
           <b title={data.source}>{sourceLabel(data.source)}</b>
-          <small>Current forensic session</small>
+          <small>{data.parse ? "Windows event log" : "Bundled demo"}</small>
         </span>
       </div>
       <div className="context-facts">
@@ -157,12 +159,15 @@ export function GlobalActions({
         </button>
         <span className="drop-hint">Drop an .evtx file anywhere in the workspace</span>
       </div>
-      <span className="context-muted">Local, in-memory analysis</span>
+      <span className="context-muted">
+        <Icon name="privacy" /> Local, in-memory analysis
+      </span>
     </section>
   );
 }
 
 export function Statusbar({ data }: { data: Analysis | null }) {
+  const status = data ? (data.parse?.status ?? "complete") : "idle";
   return (
     <footer className="event-statusbar">
       <span>
@@ -171,7 +176,7 @@ export function Statusbar({ data }: { data: Analysis | null }) {
       <span>
         <Icon name="info" /> {data ? `${data.events.length.toLocaleString()} events` : "Local only"}
       </span>
-      <span className={data?.parse?.status === "partial" ? "partial" : "complete"}>
+      <span className={status}>
         <i className="status-dot" aria-hidden="true" /> {statusLabel(data)}
       </span>
     </footer>
